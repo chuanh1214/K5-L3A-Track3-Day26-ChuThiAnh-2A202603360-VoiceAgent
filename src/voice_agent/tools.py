@@ -41,14 +41,16 @@ def knowledge_tool_schema():
         properties={
             "query": {
                 "type": "string",
-                "description": "Câu hỏi của người dùng, viết lại ngắn gọn, đủ từ khoá.",
+                "description": "Câu hỏi của người dùng, giữ nguyên từ họ dùng, chỉ bỏ từ đệm.",
             }
         },
         required=["query"],
     )
 
 
-def make_knowledge_handler(kb: KnowledgeBase, cfg: AgentConfig):
+def make_knowledge_handler(kb: KnowledgeBase, cfg: AgentConfig, on_search=None):
+    """``on_search(query, found, top)`` được gọi sau mỗi lần tra, dùng để ghi transcript."""
+
     async def handler(params) -> None:
         query = str(params.arguments.get("query", ""))
         result = search_knowledge(kb, cfg, query)
@@ -59,6 +61,9 @@ def make_knowledge_handler(kb: KnowledgeBase, cfg: AgentConfig):
             result["found"],
             result["results"][0]["score"] if result["results"] else None,
         )
+        if on_search:
+            top = result["results"][0]["question"] if result["results"] else None
+            on_search(query, result["found"], top)
         await params.result_callback(result)
 
     return handler

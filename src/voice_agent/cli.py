@@ -1,4 +1,4 @@
-"""CLI: voice-agent {check, ask, eval, run, submission-check}."""
+"""CLI: voice-agent {check, ask, eval, run, latency, submission-check}."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import sys
 from .config import PROJECT_ROOT, ConfigError, load_config
 from .evaluation import accuracy, load_cases, run_eval
 from .knowledge import KnowledgeBase
+from .latency import describe, expand_paths
 from .tools import search_knowledge
 
 EVAL_PATH = PROJECT_ROOT / "eval" / "questions.json"
@@ -71,12 +72,18 @@ def ping_provider(cfg, provider: str) -> tuple[bool, str]:
             "https://api.anthropic.com/v1/models",
             {"x-api-key": key, "anthropic-version": "2023-06-01"},
         ),
+        "groq": (
+            "https://api.groq.com/openai/v1/models",
+            {"Authorization": f"Bearer {key}"},
+        ),
         "deepgram": ("https://api.deepgram.com/v1/projects", {"Authorization": f"Token {key}"}),
         "cartesia": (
             "https://api.cartesia.ai/voices",
             {"X-API-Key": key, "Cartesia-Version": "2025-04-16"},
         ),
     }
+    if provider not in requests:
+        return True, "chạy trên máy, không cần key"
     url, headers = requests[provider]
     try:
         status = httpx.get(url, headers=headers, timeout=15).status_code
@@ -127,6 +134,16 @@ def cmd_run(args: argparse.Namespace) -> int:
     cmd = [sys.executable, "-m", "voice_agent.bot", "--host", args.host, "--port", str(args.port)]
     print(f"→ Mở trình duyệt: http://localhost:{args.port}/client  (Ctrl+C để dừng)")
     return subprocess.call(cmd, env=os.environ.copy())
+
+
+def cmd_latency(args: argparse.Namespace) -> int:
+    paths = expand_paths(args.paths)
+    if not paths:
+        print("Không tìm thấy transcript nào. Chạy voice-agent run rồi nói chuyện trước.")
+        return 1
+    for path in paths:
+        print(describe(path))
+    return 0
 
 
 def has_video_link(text: str) -> bool:
@@ -218,6 +235,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--host", default="localhost")
     run.add_argument("--port", type=int, default=7860)
     run.set_defaults(func=cmd_run)
+
+    latency = sub.add_parser("latency", help="Thống kê latency từ transcript (offline)")
+    latency.add_argument("paths", nargs="*", default=[str(PROJECT_ROOT / "logs" / "*.jsonl")])
+    latency.set_defaults(func=cmd_latency)
 
     sub.add_parser("submission-check", help="Checklist trước khi nộp bài").set_defaults(
         func=cmd_submission_check

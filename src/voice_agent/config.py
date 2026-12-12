@@ -6,32 +6,40 @@ Module này thuần Python, không import Pipecat, để test nhanh và không c
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-LLM_PROVIDERS = ("openai", "anthropic")
-STT_PROVIDERS = ("openai", "deepgram")
-TTS_PROVIDERS = ("openai", "cartesia")
+LLM_PROVIDERS = ("openai", "anthropic", "groq")
+STT_PROVIDERS = ("openai", "deepgram", "groq")
+TTS_PROVIDERS = ("openai", "cartesia", "piper")
 
-# Provider -> biến môi trường chứa API key.
+TURN_DETECTIONS = ("smart", "vad")
+
+# Provider -> biến môi trường chứa API key. Piper chạy trên máy nên không có key.
 API_KEY_ENV = {
     "openai": "OPENAI_API_KEY",
     "anthropic": "ANTHROPIC_API_KEY",
     "deepgram": "DEEPGRAM_API_KEY",
     "cartesia": "CARTESIA_API_KEY",
+    "groq": "GROQ_API_KEY",
 }
 
 DEFAULT_MODELS = {
     ("llm", "openai"): "gpt-4.1-mini",
     ("llm", "anthropic"): "",  # để Pipecat chọn mặc định
+    ("llm", "groq"): "openai/gpt-oss-20b",
     ("stt", "openai"): "gpt-4o-transcribe",
     ("stt", "deepgram"): "nova-3",
+    ("stt", "groq"): "whisper-large-v3-turbo",
     ("tts", "openai"): "gpt-realtime-2.1-mini",
     ("tts", "cartesia"): "",  # để Pipecat chọn mặc định
 }
+
+PIPER_VOICE = re.compile(r"[a-z]{2,3}_[A-Z]{2}-\w+-(x_low|low|medium|high)")
 
 PLACEHOLDER_KEYS = {"", "sk-replace_me", "replace_me"}
 
@@ -66,8 +74,10 @@ class AgentConfig:
     tts_speed: float = 1.0
     tts_instructions: str = ""
 
+    vad_start_secs: float = 0.2
     vad_stop_secs: float = 0.2
     vad_confidence: float = 0.7
+    turn_detection: str = "smart"
     allow_interruptions: bool = True
 
     api_keys: Mapping[str, str] = field(default_factory=dict, repr=False)
@@ -91,9 +101,11 @@ class AgentConfig:
         _check_choice(errors, "LLM_PROVIDER", self.llm_provider, LLM_PROVIDERS)
         _check_choice(errors, "STT_PROVIDER", self.stt_provider, STT_PROVIDERS)
         _check_choice(errors, "TTS_PROVIDER", self.tts_provider, TTS_PROVIDERS)
+        _check_choice(errors, "TURN_DETECTION", self.turn_detection, TURN_DETECTIONS)
         _check_range(errors, "LLM_TEMPERATURE", self.llm_temperature, 0.0, 2.0)
         _check_range(errors, "LLM_MAX_TOKENS", self.llm_max_tokens, 16, 4096)
         _check_range(errors, "TTS_SPEED", self.tts_speed, 0.25, 1.5)
+        _check_range(errors, "VAD_START_SECS", self.vad_start_secs, 0.05, 1.0)
         _check_range(errors, "VAD_STOP_SECS", self.vad_stop_secs, 0.1, 3.0)
         _check_range(errors, "VAD_CONFIDENCE", self.vad_confidence, 0.0, 1.0)
         _check_range(errors, "KB_TOP_K", self.kb_top_k, 1, 20)
@@ -105,6 +117,9 @@ class AgentConfig:
             errors.append(f"KNOWLEDGE_PATH không tồn tại: {self.knowledge_path}")
         if self.tts_provider == "cartesia" and not _looks_like_uuid(self.tts_voice):
             errors.append("TTS_VOICE với cartesia phải là voice id dạng UUID")
+
+        if self.tts_provider == "piper" and not PIPER_VOICE.fullmatch(self.tts_voice):
+            errors.append("TTS_VOICE với piper phải có dạng vi_VN-vais1000-medium")
 
         for provider in sorted(self.required_providers()):
             env_name = API_KEY_ENV.get(provider)
@@ -125,11 +140,13 @@ class AgentConfig:
             "stt": f"{self.stt_provider}:{self.model_for('stt') or 'default'}",
             "tts": f"{self.tts_provider}:{self.model_for('tts') or 'default'} "
             f"voice={self.tts_voice} speed={self.tts_speed}",
-            "vad": f"stop_secs={self.vad_stop_secs}, confidence={self.vad_confidence}",
+            "vad": f"start_secs={self.vad_start_secs}, stop_secs={self.vad_stop_secs}, "
+            f"confidence={self.vad_confidence}, turn={self.turn_detection}",
             "interruptions": str(self.allow_interruptions),
             **{
                 API_KEY_ENV[p]: mask_secret(self.api_key(p))
                 for p in sorted(self.required_providers())
+                if p in API_KEY_ENV
             },
         }
 
@@ -171,8 +188,10 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
         tts_voice=get("TTS_VOICE", "marin"),
         tts_speed=_parse(errors, "TTS_SPEED", get("TTS_SPEED", "1.0"), float),
         tts_instructions=get("TTS_INSTRUCTIONS"),
+        vad_start_secs=_parse(errors, "VAD_START_SECS", get("VAD_START_SECS", "0.2"), float),
         vad_stop_secs=_parse(errors, "VAD_STOP_SECS", get("VAD_STOP_SECS", "0.2"), float),
         vad_confidence=_parse(errors, "VAD_CONFIDENCE", get("VAD_CONFIDENCE", "0.7"), float),
+        turn_detection=get("TURN_DETECTION", "smart").lower() or "smart",
         allow_interruptions=_parse_bool(errors, "ALLOW_INTERRUPTIONS", get("ALLOW_INTERRUPTIONS")),
         api_keys={p: get(name) for p, name in API_KEY_ENV.items()},
     )

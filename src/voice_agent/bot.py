@@ -31,9 +31,15 @@ from pipecat.workers.runner import WorkerRunner
 
 from .config import AgentConfig, load_config
 from .knowledge import KnowledgeBase
+from .latency import build_latency_observer, config_record
 from .prompts import build_system_prompt
-from .services import build_llm, build_stt, build_tts, build_vad
-from .tools import SEARCH_KNOWLEDGE, knowledge_tool_schema, make_knowledge_handler
+from .services import build_llm, build_stt, build_tts, build_turn_strategies, build_vad
+from .tools import (
+    SEARCH_KNOWLEDGE,
+    knowledge_tool_schema,
+    make_knowledge_handler,
+    search_knowledge,
+)
 from .transcript import TranscriptLogger
 
 
@@ -43,16 +49,32 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
     kb = KnowledgeBase.from_file(cfg.knowledge_path)
     logger.info("Session {} | KB {} mục | {}", session_id, len(kb), cfg.summary())
 
-    stt = build_stt(cfg)
-    llm = build_llm(cfg, build_system_prompt(cfg))
+    transcript.write_event("config", **config_record(cfg))
+
+    def log_segment(raw: str, kept: str, audio: dict[str, float]) -> None:
+        transcript.write_event("stt", raw=raw, kept=kept, **audio)
+
+    stt = build_stt(cfg, log_segment)
     tts = build_tts(cfg)
-    llm.register_function(SEARCH_KNOWLEDGE, make_knowledge_handler(kb, cfg))
+
+    def log_search(query: str, found: bool, top: str | None) -> None:
+        transcript.write_event("tool", query=query, found=found, top=top)
+
+    def retrieve(query: str) -> dict:
+        result = search_knowledge(kb, cfg, query)
+        top = result["results"][0]["question"] if result["results"] else None
+        log_search(query, result["found"], top)
+        return result
+
+    llm = build_llm(cfg, build_system_prompt(cfg), retrieve)
+    llm.register_function(SEARCH_KNOWLEDGE, make_knowledge_handler(kb, cfg, log_search))
 
     context = LLMContext(tools=ToolsSchema(standard_tools=[knowledge_tool_schema()]))
     user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
         context,
         user_params=LLMUserAggregatorParams(
             vad_analyzer=build_vad(cfg),
+            user_turn_strategies=build_turn_strategies(cfg),
             # Không cho chen ngang: tắt mic phía agent trong lúc bot đang nói.
             user_mute_strategies=[] if cfg.allow_interruptions else [AlwaysUserMuteStrategy()],
         ),
@@ -74,6 +96,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
         pipeline,
         # enable_metrics: log TTFB/processing time của STT, LLM, TTS -> dùng cho bảng latency.
         params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
+        observers=[build_latency_observer(transcript)],
     )
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
     await runner.add_workers(worker)
@@ -84,7 +107,11 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments, cfg: A
 
     @assistant_aggregator.event_handler("on_assistant_turn_stopped")
     async def on_assistant_turn_stopped(aggregator, message):
-        transcript.write("assistant", message.content, interrupted=message.interrupted)
+        # Bị ngắt sớm thì nội dung có thể rỗng, vẫn phải ghi để đếm đúng số lần ngắt lời.
+        if message.content or message.interrupted:
+            transcript.write_event(
+                "assistant", text=message.content or "", interrupted=message.interrupted
+            )
 
     @worker.rtvi.event_handler("on_client_ready")
     async def on_client_ready(rtvi):
@@ -128,4 +155,8 @@ if __name__ == "__main__":
     from pipecat.runner.run import main
 
     os.environ.update(shell_env)
+
+    from voice_agent.client_ui import hide_bot_video
+
+    hide_bot_video()
     main()
