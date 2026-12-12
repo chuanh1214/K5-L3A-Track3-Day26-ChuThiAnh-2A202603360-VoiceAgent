@@ -1,34 +1,51 @@
-# Knowledge base mẫu — Voice Agent cơ bản
+# Knowledge base — Trợ lý quy định và nộp bài lab Day 26
 
-Mỗi mục bắt đầu bằng "## Câu hỏi". Phần bên dưới là câu trả lời mà agent được phép dùng.
-Học viên thay file này bằng tài liệu của domain mình chọn (tối thiểu 15 mục).
+Nguồn: README.md, CHECKPOINTS.md, SUBMISSION.md, RUBRIC.md, RULES.md của lab Day 26.
 
-## Voice agent là gì?
-Voice agent là hệ thống trò chuyện bằng giọng nói: nghe người dùng nói, hiểu ý định, có thể gọi công cụ để lấy thông tin, rồi trả lời lại bằng giọng nói theo thời gian thực.
+## Hạn nộp bài deadline là mấy giờ, khi nào hết hạn?
+Hạn nộp là 23 giờ 59 phút ngày làm lab, theo giờ Việt Nam. Coach có thể gia hạn tối đa 48 giờ.
 
-## Pipeline cascade STT LLM TTS hoạt động như thế nào?
-Pipeline cascade gồm ba bước nối tiếp. Speech-to-Text chuyển giọng nói thành văn bản, mô hình ngôn ngữ LLM đọc văn bản và tạo câu trả lời, sau đó Text-to-Speech đọc câu trả lời thành giọng nói. Ưu điểm là dễ thay từng thành phần và dễ debug.
+## Nộp bài ở đâu và ai phải nộp?
+Mỗi cá nhân tự nộp link repo lên LMS, kể cả khi làm nhóm. Ai không nộp trên LMS thì được tính là chưa nộp bài.
 
-## Speech-to-Text STT là gì?
-Speech-to-Text, hay nhận dạng giọng nói, là mô hình chuyển âm thanh thành văn bản. Ví dụ Whisper, GPT-4o Transcribe hoặc Deepgram Nova. Chất lượng STT ảnh hưởng trực tiếp tới việc agent hiểu đúng câu hỏi.
+## Nộp muộn trễ hạn thì bị xử lý thế nào?
+Bài nộp sau deadline, kể cả sau khi đã gia hạn, được xử lý theo quy định của coach và chương trình. Tài liệu không ghi mức trừ điểm cụ thể.
 
-## Text-to-Speech TTS là gì?
-Text-to-Speech là mô hình tổng hợp giọng nói từ văn bản. Có thể chỉnh giọng đọc, tốc độ và phong cách. TTS dạng streaming giúp phát âm thanh ngay khi có câu đầu tiên, giảm thời gian chờ.
+## Một nhóm tối đa mấy người, làm nhóm bao nhiêu thành viên?
+Quy định số lượng người mỗi nhóm: một nhóm có từ hai đến tối đa ba người, hoặc bạn có thể làm cá nhân. Nhóm dùng chung một repo của trưởng nhóm và phải điền đủ file TEAM.
 
-## VAD phát hiện giọng nói là gì?
-VAD, viết tắt của Voice Activity Detection, xác định lúc nào người dùng đang nói và lúc nào im lặng. Dự án này dùng Silero VAD. Tham số stop secs quyết định im lặng bao lâu thì coi là người dùng đã nói xong.
+## Đặt tên repo như thế nào?
+Tên repo cá nhân gồm K5, lớp L3A hoặc L3B, Track3, Day26, họ tên, mã số sinh viên và VoiceAgent, ngăn cách bằng dấu gạch ngang. Họ tên viết không dấu, không khoảng trắng. Bài nhóm thì thay họ tên và mã số bằng tên nhóm.
 
-## Độ trễ latency trong voice agent là gì?
-Độ trễ là khoảng thời gian từ lúc người dùng ngừng nói đến lúc nghe được âm thanh đầu tiên của bot. Hội thoại tự nhiên cần độ trễ dưới khoảng một giây. Độ trễ gồm thời gian chờ VAD, STT, thời gian ra token đầu tiên của LLM và thời gian ra âm thanh đầu tiên của TTS.
+## Đặt sai tên repo bị trừ mấy điểm?
+Đặt sai tên repo bị trừ 5 điểm.
 
-## Làm sao để giảm độ trễ?
-Có thể giảm stop secs của VAD, chọn model LLM nhỏ và nhanh, giới hạn số token trả lời, dùng TTS streaming và đặt server gần người dùng. Đổi lại, stop secs quá nhỏ sẽ dễ cắt ngang khi người dùng ngập ngừng.
+## Video demo dài mấy phút và cần quay những gì?
+Video demo dài từ một đến hai phút, quay màn hình có tiếng. Video cần đủ ba tình huống: một câu trả lời đúng, một câu ngoài phạm vi bị từ chối và một lần ngắt lời bot.
 
-## Barge-in hay ngắt lời là gì?
-Barge-in là khả năng người dùng nói chen ngang khi bot đang nói. Khi phát hiện người dùng nói, bot dừng phát âm thanh và lắng nghe câu mới. Trong dự án này bật tắt bằng biến ALLOW INTERRUPTIONS.
+## Tải video lên đâu và đặt quyền xem thế nào?
+Tải video lên Google Drive, đặt quyền cho bất kỳ ai có đường liên kết đều xem được, rồi dán link vào file README trong thư mục report. Không đưa file video vào repo.
 
-## Function calling giúp gì cho voice agent?
-Function calling cho phép LLM gọi công cụ như tra cứu tài liệu, kiểm tra đơn hàng hay đặt lịch. Nhờ vậy câu trả lời dựa trên dữ liệu thật thay vì mô hình tự đoán, giảm hiện tượng bịa thông tin.
+## Có được dùng AI như ChatGPT hay Claude không?
+Được dùng công cụ AI để viết code và tài liệu, nhưng phải khai báo công cụ nào dùng cho phần nào. Bạn phải giải thích được mọi phần mình nộp, và số liệu phải đo thật, không được để AI tạo ra.
 
-## Pipecat là gì?
-Pipecat là framework mã nguồn mở bằng Python để xây dựng voice agent thời gian thực. Pipecat ghép các thành phần như transport, STT, LLM, TTS thành một pipeline và hỗ trợ nhiều nhà cung cấp dịch vụ khác nhau.
+## Bịa số liệu hoặc transcript bị phạt gì?
+Nếu số liệu hoặc transcript bị bịa đặt, các mục dùng số liệu đó được 0 điểm.
+
+## Lỡ commit lộ API key thì phải làm gì?
+Hãy thu hồi key đó ngay ở trang của nhà cung cấp, vì chỉ xoá commit là chưa đủ. Commit API key hoặc file môi trường sẽ bị 0 điểm mục chất lượng repo.
+
+## Có được chép bài của bạn khác không?
+Bạn được trao đổi ý tưởng và cách gỡ lỗi. Không được chép knowledge base, bộ câu hỏi, số liệu, tài liệu hoặc video của người khác hay nhóm khác.
+
+## Thang điểm chấm bài gồm những tiêu chí nào?
+Tổng là 100 điểm. Demo chạy được 25 điểm, bám đúng tài liệu 25 điểm, tuning có số liệu 20 điểm, tài liệu kiến trúc và đánh giá 15 điểm, chất lượng repo 15 điểm.
+
+## Điểm bonus bài nâng cao được cộng tối đa bao nhiêu?
+Bonus tối đa 10 điểm, nhưng tổng điểm sau khi cộng không quá 100. Bạn cần làm ít nhất một bài nâng cao, có code, test mới và số liệu trước sau.
+
+## Knowledge base và bộ câu hỏi eval cần tối thiểu bao nhiêu mục?
+Knowledge base cần ít nhất 15 mục. Bộ đánh giá cần ít nhất 15 câu, trong đó có ít nhất 3 câu ngoài phạm vi, và độ chính xác truy xuất phải đạt từ 80 phần trăm.
+
+## Lab kéo dài mấy tiếng và có mấy checkpoint?
+Lab kéo dài 4 giờ, chia thành 5 checkpoint: chạy baseline, viết knowledge base, viết bộ đánh giá, tuning, và cuối cùng là đánh giá bằng giọng nói rồi nộp bài.
